@@ -38,6 +38,7 @@ gh = 'latest'
 
 
 [env]
+PNPM_CONFIG_VIRTUAL_STORE_TYPE = 'project' # Fix https://github.com/jdx/mise/discussions/15328.
 GO_INTEGRATION_TEST = '1'
 PGUSER = 'test'
 PGPASSWORD = 'test'
