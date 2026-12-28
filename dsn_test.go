@@ -172,6 +172,48 @@ func TestConfig(t *testing.T) {
 			`postgres:///?a=+`,
 			``,
 		},
+		{
+			pqx.Config{DBName: "db", Host: "/run/postgresql"},
+			`dbname=db host=/run/postgresql`,
+			`postgres:///db?host=%2Frun%2Fpostgresql`,
+			``,
+		},
+		{
+			pqx.Config{DBName: "db", Host: "/run/postgresql", Port: 1},
+			`dbname=db host=/run/postgresql port=1`,
+			`postgres:///db?host=%2Frun%2Fpostgresql&port=1`,
+			``,
+		},
+		{
+			pqx.Config{Host: "@abstract"},
+			`host=@abstract`,
+			`postgres:///?host=%40abstract`,
+			``,
+		},
+		{
+			pqx.Config{Host: "::1"},
+			`host=::1`,
+			`postgres:///?host=%3A%3A1`,
+			``,
+		},
+		{
+			pqx.Config{Host: "::1", Port: 1},
+			`host=::1 port=1`,
+			`postgres://[::1]:1/`,
+			``,
+		},
+		{
+			pqx.Config{Host: "fe80::1%eth0", Port: 1},
+			`host=fe80::1%eth0 port=1`,
+			`postgres://[fe80::1%25eth0]:1/`,
+			``,
+		},
+		{
+			pqx.Config{Host: "h1:1,h2", Port: 2},
+			`host=h1:1,h2 port=2`,
+			`postgres://h1:1,h2:2/`,
+			``,
+		},
 	}
 	for _, tc := range testCases {
 		t.Run("", func(tt *testing.T) {
@@ -182,7 +224,151 @@ func TestConfig(t *testing.T) {
 			} else {
 				t.Equal(tc.cfg.FormatDSN(), tc.wantDSN)
 				t.Equal(tc.cfg.FormatURL(), tc.wantURL)
+				cfg, err := pqx.ParseURL(tc.wantURL)
+				t.Nil(err)
+				t.Equal(cfg.FormatURL(), tc.wantURL)
 			}
 		})
 	}
+}
+
+func TestParseURL(tt *testing.T) {
+	tt.Parallel()
+	t := check.Must(tt)
+
+	tests := []struct {
+		url  string
+		want pqx.Config
+	}{
+		{
+			"postgresql://",
+			pqx.Config{},
+		},
+		{
+			"postgres://u%40x:p%2F%3A%25@[::1]:15432/a%2Fb",
+			pqx.Config{DBName: "a/b", User: "u@x", Pass: "p/:%", Host: "::1", Port: 15432},
+		},
+		{
+			"postgres://[::1]/db",
+			pqx.Config{DBName: "db", Host: "::1"},
+		},
+		{
+			"postgres://u:p@h:1/db?host=/run/postgresql&port=2&user=u2&password=p2&dbname=db2",
+			pqx.Config{DBName: "db2", User: "u2", Pass: "p2", Host: "/run/postgresql", Port: 2},
+		},
+		{
+			"postgres:///db?fallback_application_name=a&connect_timeout=2" +
+				"&sslmode=verify-full&sslcert=crt&sslkey=key&sslrootcert=ca&search_path=public" +
+				"&default_transaction_isolation=repeatable+read&statement_timeout=1000" +
+				"&lock_timeout=2000&idle_in_transaction_session_timeout=3000&a=A",
+			pqx.Config{
+				DBName:                          "db",
+				FallbackApplicationName:         "a",
+				ConnectTimeout:                  2 * time.Second,
+				SSLMode:                         pqx.SSLVerifyFull,
+				SSLCert:                         "crt",
+				SSLKey:                          "key",
+				SSLRootCert:                     "ca",
+				SearchPath:                      "public",
+				DefaultTransactionIsolation:     sql.LevelRepeatableRead,
+				StatementTimeout:                1 * time.Second,
+				LockTimeout:                     2 * time.Second,
+				IdleInTransactionSessionTimeout: 3 * time.Second,
+				Other:                           map[string]string{"a": "A"},
+			},
+		},
+		{
+			"postgres:///?statement_timeout=1min&lock_timeout=0&default_transaction_isolation=x",
+			pqx.Config{Other: map[string]string{
+				"statement_timeout":             "1min",
+				"lock_timeout":                  "0",
+				"default_transaction_isolation": "x",
+			}},
+		},
+	}
+	for _, tc := range tests {
+		cfg, err := pqx.ParseURL(tc.url)
+		t.Nil(err, tc.url)
+		t.DeepEqual(cfg, tc.want, tc.url)
+
+		cfg, err = pqx.ParseURL(cfg.FormatURL())
+		t.Nil(err, tc.url)
+		t.DeepEqual(cfg, tc.want, tc.url)
+	}
+}
+
+// Empty params are not in TestParseURL, because FormatURL omits them.
+func TestParseURL_emptyParam(tt *testing.T) {
+	tt.Parallel()
+	t := check.Must(tt)
+
+	cfg, err := pqx.ParseURL("postgres://u:p@h/db?user=&a=")
+	t.Nil(err)
+	t.DeepEqual(cfg, pqx.Config{DBName: "db", Pass: "p", Host: "h", Other: map[string]string{"a": ""}})
+}
+
+func TestParseURL_error(tt *testing.T) {
+	tt.Parallel()
+	t := check.Must(tt)
+
+	const (
+		wantPrefix   = "must begin with postgres:// or postgresql://"
+		wantFragment = "# must be percent-encoded"
+		wantUnclear  = "invalid host or port, or special characters in user, password, dbname or params"
+		wantEncoding = "user, password and params must be percent-encoded"
+		wantQuery    = "params must be separated by &"
+		wantPort     = "port must be a number from 1 to 65535"
+	)
+	tests := []struct {
+		url  string
+		want string
+	}{
+		{"postgres://u:s3cret@h:port/db", `invalid port ":port" after host`},
+		{"postgres://u:s3cret@h%zz/db", `invalid URL escape "%zz"`},
+		{"postgres://u:s3cret/@h:port/db", wantUnclear},
+		{"postgres://u:s3cret/@h/db", wantUnclear},
+		{"postgres://u:s3cret?@h/db", wantUnclear},
+		{"postgres://u:s3cret#@h/db", wantFragment},
+		{"postgres://u:p@h:s3cret/@h/db", wantUnclear},
+		{"postgres://u:s3cret\n@h/db", wantEncoding},
+		{"postgres://u:%s3cret@h/db", wantEncoding},
+		{"postgres://h:port/db?password=s3cret", `invalid port ":port" after host`},
+		{"postgres://u:p@h:port/db?password=s3cret", `invalid port ":port" after host`},
+		{"postgres://h:port/db?password=a@b:s3cret", wantUnclear},
+		{"postgres://u:p@h:port/db?password=a@b:s3cret", wantUnclear},
+		{"postgres://h:port/db?a=http://u:s3cret@h:port/", wantUnclear},
+		{"postgres://h/a@%zz", wantUnclear},
+		{"postgres://h/db?password=p#s3cret", wantFragment},
+		{"postgres://h/db?password=p#%s3cret", wantFragment},
+		{"postgres://h/db?password=s3cret#", wantFragment},
+		{"postgres://h/db?password=s3cret\n", wantEncoding},
+		{"postgres://h/db?password=s3cret%zz", wantQuery},
+		{"postgres://u:s3cret@h/db?sslmode=verify-full;connect_timeout=5", wantQuery},
+		{"postgres://u:s3cret@h/db?port=x", wantPort},
+		{"postgres://u:s3cret@h/db?port=", wantPort},
+		{"postgres://u:s3cret@h/db?port=-1", wantPort},
+		{"postgres://u:s3cret@h/db?port=0", wantPort},
+		{"postgres://u:s3cret@h/db?port=65536", wantPort},
+		{"postgres://u:s3cret@h:0/db", wantPort},
+		{"postgres://u:s3cret@h1,h2/db?port=1,2", wantPort},
+		{"mysql://u:s3cret@h/db", wantPrefix},
+		{"//u:s3cret@h/db", wantPrefix},
+		{"postgres:h/db", wantPrefix},
+		{"postgres:/u:%s3cret@h/db", wantPrefix},
+		{"", wantPrefix},
+	}
+	for _, tc := range tests {
+		_, err := pqx.ParseURL(tc.url)
+		t.Match(err, tc.want, tc.url)
+		t.NotMatch(err, "s3", tc.url)
+	}
+}
+
+func TestParseURL_errorNumericPassword(tt *testing.T) {
+	tt.Parallel()
+	t := check.Must(tt)
+
+	_, err := pqx.ParseURL("postgres://u:123456/pass@h/db")
+	t.Match(err, "port must be")
+	t.NotMatch(err, "123456")
 }
