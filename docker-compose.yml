@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: '${_pqx_postgres_auth_login:?}'
+      POSTGRES_PASSWORD: '${_pqx_postgres_auth_pass:?}'
+      POSTGRES_DB: '${_pqx_postgres_db_name:?}'
+    ports:
+      - '127.0.0.1:${_pqx_postgres_addr_port:?}:5432'
+    healthcheck:
+      test:
+        - 'CMD'
+        - 'pg_isready'
+        - '--host=127.0.0.1'
+        - '--username=${_pqx_postgres_auth_login:?}'
+        - '--dbname=${_pqx_postgres_db_name:?}'
+      start_period: 60s
+      start_interval: 1s
+      interval: 60s

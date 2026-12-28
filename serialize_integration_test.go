@@ -3,35 +3,33 @@ package pqx_test
 import (
 	"context"
 	"database/sql"
-	"os"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/powerman/check"
 
 	"github.com/powerman/pqx"
 )
 
 func TestSerialize(tt *testing.T) {
-	if os.Getenv("GO_INTEGRATION_TEST") == "" {
-		tt.Skip("skipping integration test; set GO_INTEGRATION_TEST to run it")
-	}
 	tt.Parallel()
 	t := check.Must(tt)
+	db := tempDB(t)
 
-	_, err := testDB.ExecContext(t.Context(), `CREATE TABLE serialize (class INT, value INT)`)
+	_, err := db.ExecContext(t.Context(), `CREATE TABLE serialize (class INT, value INT)`)
 	t.Nil(err)
-	_, err = testDB.ExecContext(t.Context(), `INSERT INTO serialize (class, value) VALUES (1,10),(1,20),(2,100),(2,200)`)
+	_, err = db.ExecContext(t.Context(), `INSERT INTO serialize (class, value) VALUES (1,10),(1,20),(2,100),(2,200)`)
 	t.Nil(err)
 
 	var runs int32
 	errc := make(chan error, 2)
 	go func() {
-		errc <- pqx.Serialize(func() error { atomic.AddInt32(&runs, 1); return conflict(t.Context(), 1) })
+		errc <- pqx.Serialize(func() error { atomic.AddInt32(&runs, 1); return conflict(t.Context(), db, 1) })
 	}()
 	go func() {
-		errc <- pqx.Serialize(func() error { atomic.AddInt32(&runs, 1); return conflict(t.Context(), 2) })
+		errc <- pqx.Serialize(func() error { atomic.AddInt32(&runs, 1); return conflict(t.Context(), db, 2) })
 	}()
 	t.Nil(<-errc)
 	t.Nil(<-errc)
@@ -42,13 +40,13 @@ func TestSerialize(tt *testing.T) {
 		Value int `db:"value"`
 	}
 	rows := []row{}
-	t.Nil(testDB.Select(&rows, `SELECT class, value FROM serialize`))
+	t.Nil(db.Select(&rows, `SELECT class, value FROM serialize`))
 	t.Equal(rows[len(rows)-1].Value, 330)
 }
 
-func conflict(ctx context.Context, class int) (err error) {
+func conflict(ctx context.Context, db *sqlx.DB, class int) (err error) {
 	var sum int
-	tx, err := testDB.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
+	tx, err := db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
 	if err == nil {
 		defer tx.Rollback()
 		err = tx.Get(&sum, `SELECT SUM(value) FROM serialize WHERE class=$1`, class)

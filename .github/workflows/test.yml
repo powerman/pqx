@@ -15,6 +15,11 @@ concurrency:
 permissions:
   contents: write # To update gh-badges branch.
 
+env:
+  _pqx_postgres_auth_login: test
+  _pqx_postgres_auth_pass: test
+  _pqx_postgres_db_name: gotest
+
 jobs:
   main:
     runs-on: ubuntu-latest
@@ -24,17 +29,11 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: postgres
+          POSTGRES_USER: ${{ env._pqx_postgres_auth_login }}
+          POSTGRES_PASSWORD: ${{ env._pqx_postgres_auth_pass }}
+          POSTGRES_DB: ${{ env._pqx_postgres_db_name }}
         ports:
           - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U test"
-          --health-interval 10s
-          --health-start-period 15s
-          --health-timeout 5s
-          --health-retries 5
 
     steps:
       - uses: actions/checkout@v7
@@ -43,6 +42,8 @@ jobs:
       - run: git reset --hard # Work around https://github.com/jdx/mise/discussions/8270.
 
       - uses: powerman/.github/.github/actions/cache-go-and-tools@main
+
+      - run: echo "PQX_TEST_POSTGRES_URL=postgres://$_pqx_postgres_auth_login:$_pqx_postgres_auth_pass@127.0.0.1:5432/$_pqx_postgres_db_name?sslmode=disable" >> "$GITHUB_ENV"
 
       - run: mise run ci
 

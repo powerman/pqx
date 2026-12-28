@@ -29,6 +29,8 @@ golangci-lint = '2.15'
 #--- Test
 # 'go test' runner with output optimized for humans.
 gotestsum = 'latest'
+# Utility to simplify running applications in docker containers.
+'github:powerman/dockerize' = 'latest'
 
 #--- Release
 # A highly customizable Changelog Generator that follows Conventional Commit specifications.
@@ -39,13 +41,9 @@ gh = 'latest'
 
 [env]
 PNPM_CONFIG_VIRTUAL_STORE_TYPE = 'project' # Fix https://github.com/jdx/mise/discussions/15328.
-GO_INTEGRATION_TEST = '1'
-PGUSER = 'test'
-PGPASSWORD = 'test'
-PGHOST = 'localhost'
-PGPORT = '5432'
-PGDATABASE = 'postgres'
-PGSSLMODE = 'disable'
+_pqx_postgres_auth_login = { default = 'test' }
+_pqx_postgres_auth_pass = { default = 'test' }
+_pqx_postgres_db_name = { default = 'gotest' }
 
 
 [vars]
@@ -185,6 +183,7 @@ run = 'GOOS=windows go test -c -o /dev/null ./...'
 
 [tasks.'test:go']
 description = 'Run Go tests for a whole project'
+depends = ['wait:postgres']
 run = 'gotestsum -- -race -timeout=60s ./...'
 
 [tasks.'cover:go:total']
@@ -204,16 +203,23 @@ run = 'git rev-parse --verify "${usage_commit}" >> .cliffignore'
 
 [tasks.'cover:go:generate']
 hide = true
-depends = 'cachedir'
+depends = ['cachedir', 'wait:postgres']
 sources = ['**/*.go']
 outputs = ['{{vars.cover}}']
 run = '''
+: "${PQX_TEST_POSTGRES_URL:?must be set, because coverage needs integration tests}"
 gotestsum -- \
     -coverpkg="$(go list ./... | paste -s -d,)" \
     -coverprofile {{vars.cover}} \
     ./...
 go tool cover -html={{vars.cover}} -o {{vars.cover}}.html
 '''
+
+[tasks.'wait:postgres']
+description = 'Wait for PostgreSQL if integration tests are enabled'
+hide = true
+quiet = true
+run = 'dockerize -wait-list "{{env.PQX_TEST_POSTGRES_URL | default(value="")}}" -timeout 60s'
 
 # Runs a command which changes files, except files with git attribute "vendored"
 # (see .gitattributes): they are restored, so they must have no uncommitted changes.
