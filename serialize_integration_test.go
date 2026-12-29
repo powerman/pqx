@@ -16,9 +16,15 @@ import (
 func TestSerialize(tt *testing.T) {
 	tt.Parallel()
 	t := check.Must(tt)
-	db := tempDB(t)
 
-	_, err := db.ExecContext(t.Context(), `CREATE TABLE serialize (class INT, value INT)`)
+	cfg, cleanup, err := pqx.EnsureTempDB(t.Context(), t.Name(), testConfig(t))
+	t.Nil(err, "check "+envURL)
+	t.Cleanup(func() { t.Nil(cleanup()) })
+	db, err := sqlx.Open("pqx", cfg.FormatDSN())
+	t.Nil(err)
+	t.Cleanup(func() { t.Nil(db.Close()) })
+
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE serialize (class INT, value INT)`)
 	t.Nil(err)
 	_, err = db.ExecContext(t.Context(), `INSERT INTO serialize (class, value) VALUES (1,10),(1,20),(2,100),(2,200)`)
 	t.Nil(err)

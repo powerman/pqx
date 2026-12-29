@@ -232,6 +232,19 @@ func TestConfig(t *testing.T) {
 	}
 }
 
+func TestConfig_Clone(tt *testing.T) {
+	tt.Parallel()
+	t := check.Must(tt)
+
+	cfg := pqx.Config{DBName: "db", Other: map[string]string{"a": "1"}}
+	clone := cfg.Clone()
+	t.DeepEqual(clone, cfg)
+	clone.Other["a"] = "2"
+	t.Equal(cfg.Other["a"], "1")
+
+	t.DeepEqual(pqx.Config{}.Clone(), pqx.Config{})
+}
+
 func TestParseURL(tt *testing.T) {
 	tt.Parallel()
 	t := check.Must(tt)

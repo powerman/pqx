@@ -13,3 +13,5 @@ github.com/powerman/check v1.14.0 h1:K8iOOVCMOcIeeGr/SBvVGJbiq5WAUtW7sIoGfE7+Skc
 github.com/powerman/check v1.14.0/go.mod h1:SLUFjRHJRso/wokJgRvySca9reNPpC0YG1SvE0sifA0=
 github.com/powerman/gotest v0.4.1 h1:gkh6YX4CefkJuHx9wIR0nyRrvTRAXL2qUiyzl1QbtBw=
 github.com/powerman/gotest v0.4.1/go.mod h1:OOziVsMIv7/oG77IwmbgJMdSolCPnRVzIinrnqNJpGk=
+github.com/powerman/reflectx v0.1.1 h1:td3D424oruWT7mhsWiPLFBPC/aCO8/JVaRu7H5tMBPQ=
+github.com/powerman/reflectx v0.1.1/go.mod h1:wHgNPDEBacDasfcBi+obA/27TLHsK+FwUT0Su0cdVIM=

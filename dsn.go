@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	urlpkg "net/url"
 	"regexp"
@@ -133,6 +134,12 @@ func parseSecretURL(rawURL string) (*urlpkg.URL, error) {
 		return nil, errURLEncoding
 	}
 	return nil, err
+}
+
+// Clone returns a deep copy of c.
+func (c Config) Clone() Config {
+	c.Other = maps.Clone(c.Other)
+	return c
 }
 
 // FormatDSN returns dataSourceName string with properly escaped
