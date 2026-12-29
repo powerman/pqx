@@ -4,20 +4,23 @@ import (
 	"errors"
 	"math/rand/v2"
 	"time"
-
-	"github.com/lib/pq"
 )
+
+// sqlStateError is implemented by errors of both lib/pq and pgx.
+type sqlStateError interface {
+	error
+	SQLState() string
+}
 
 // IsSerializationFailure returns a boolean indicating whether the error
 // is 40001 (serialization_failure).
 //
-// It tries to unwrap err using [errors.As].
+// It tries to unwrap err using [errors.AsType].
+// It supports errors of any driver which have method SQLState() string,
+// including github.com/lib/pq and github.com/jackc/pgx.
 func IsSerializationFailure(err error) bool {
-	var pqErr *pq.Error
-	if !errors.As(err, &pqErr) {
-		return false
-	}
-	return pqErr.Code.Name() == "serialization_failure"
+	sqlErr, ok := errors.AsType[sqlStateError](err)
+	return ok && sqlErr.SQLState() == "40001"
 }
 
 // Serialize executes given func, which is supposed to run single
