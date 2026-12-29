@@ -21,8 +21,10 @@ func TestEnsureTempDB(tt *testing.T) {
 	tempCfg, cleanup, err := pqx.EnsureTempDB(ctx, t.Name(), cfg)
 	t.Nil(err, "check "+envURL)
 	want := cfg.Clone()
-	want.DBName += "_github.com/powerman/pqx_test.TestEnsureTempDB"
+	want.DBName = tempCfg.DBName
 	t.DeepEqual(tempCfg, want)
+	t.HasPrefix(tempCfg.DBName, cfg.DBName+"_")
+	t.Match(tempCfg.DBName, `_[0-9a-f]{12}_.*/pqx_test\.TestEnsureTempDB$`)
 	tempCfg.Other["application_name"] = "other"
 	t.Equal(cfg.Other["application_name"], "test")
 

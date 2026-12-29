@@ -21,10 +21,10 @@ const defaultConnectTimeout = 3 * time.Second
 // and return dbCfg with DBName of this db together with cleanup func which will drop it.
 // It will use dbCfg to connect to existing database first.
 //
-// DBName of temporary db consists of dbCfg.DBName,
+// DBName of temporary db consists of dbCfg.DBName, a hash,
 // import path of the caller's package and suffix.
 // If it is too long for PostgreSQL then it will be shortened,
-// but different names will still be different.
+// but the hash keeps different names different.
 // Recommended value for suffix is your function/test name.
 //
 // It'll also create schema with name set to dbCfg.User in temporary db.
@@ -125,21 +125,17 @@ func openDB(ctx context.Context, dbCfg Config) (*sql.DB, error) {
 	return db, nil
 }
 
-// tempDBName returns dbName joined with suffix.
-// If the result is too long then it replaces the beginning of suffix by a hash of the whole name:
-// PostgreSQL would silently cut the end instead, so different names might become the same.
+// tempDBName returns dbName, a hash of the whole name and suffix joined by "_".
+// If the result is too long then it cuts the beginning of suffix:
+// PostgreSQL would silently cut the end instead.
+// The hash keeps names different even if the rest of them becomes the same.
 func tempDBName(dbName, suffix string) string {
 	const maxLen = 63 // https://www.postgresql.org/docs/current/limits.html
-	name := dbName + "_" + suffix
-	if len(name) <= maxLen {
-		return name
-	}
-
 	const hashLen = 12
-	sum := sha256.Sum256([]byte(name))
+	sum := sha256.Sum256([]byte(dbName + "_" + suffix))
 	hash := hex.EncodeToString(sum[:])[:hashLen]
 	dbName = dbName[:min(len(dbName), maxLen-len("__")-hashLen)]
 	tailLen := min(len(suffix), maxLen-len("__")-hashLen-len(dbName))
-	name = dbName + "_" + hash + "_" + suffix[len(suffix)-tailLen:]
+	name := dbName + "_" + hash + "_" + suffix[len(suffix)-tailLen:]
 	return strings.ToValidUTF8(name, "") // A rune may be cut in the middle.
 }
