@@ -5,6 +5,46 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-29
+
+### 🚀 Added
+
+- **(IsSerializationFailure)** Support errors of any driver with SQLState by @powerman in [78773be]
+- Add ParseURL and fix FormatURL for unix socket and IPv6 hosts by @powerman in [4c6213f]
+- Add Config.Resolve by @powerman in [2a005d3]
+
+### 🔔 Changed
+
+- **(EnsureTempDB)** **⚠️ BREAKING!** Return Config and cleanup error, keep names of databases unique by @powerman in [7b50f26]
+- **(EnsureTempDB)** Validate config by @powerman in [3119709]
+- Require Go 1.26 by @powerman in [7cea6e7]
+- Order tasks in mise.toml like the template by @powerman in [6ac5bda]
+
+### 🐛 Fixed
+
+- **(FormatDSN)** Escape all whitespace by @powerman in [2797ba3]
+
+### 📦️ Dependencies
+
+- **(deps)** Upgrade go and golangci-lint by @powerman in [10717a9]
+- **(deps)** Upgrade go modules by @powerman in [e758c7b]
+- **(deps)** Upgrade go and golangci-lint by @powerman in [a61ffed]
+- **(deps)** Mise up by @powerman in [d21514f]
+
+[0.10.0]: https://github.com/powerman/pqx/compare/v0.9.1..v0.10.0
+[10717a9]: https://github.com/powerman/pqx/commit/10717a94ace15d87078390b95886f4f243107d95
+[e758c7b]: https://github.com/powerman/pqx/commit/e758c7ba8714013be73b60148eda22a61a0171e5
+[a61ffed]: https://github.com/powerman/pqx/commit/a61ffedf59b3d5df4da7271ae0bf5b50154e66da
+[7cea6e7]: https://github.com/powerman/pqx/commit/7cea6e779e183f6d46732514c827abacd9ebfb89
+[d21514f]: https://github.com/powerman/pqx/commit/d21514fb9823dc01643ade01cbea320fb9463922
+[6ac5bda]: https://github.com/powerman/pqx/commit/6ac5bdaa3ccda553e18c1f06eba06a0b91bf6e9d
+[4c6213f]: https://github.com/powerman/pqx/commit/4c6213fe2c824ba6edc893bc7f8b756285987cac
+[7b50f26]: https://github.com/powerman/pqx/commit/7b50f26d33b57d61fd811498f234406019e6cc23
+[2797ba3]: https://github.com/powerman/pqx/commit/2797ba3659b489f4afb17b1d207f8749793cab13
+[78773be]: https://github.com/powerman/pqx/commit/78773be00a2ace95800e07182ce0ffa2ce32ba59
+[2a005d3]: https://github.com/powerman/pqx/commit/2a005d3db69c6173a247501680f781cfce7fb887
+[3119709]: https://github.com/powerman/pqx/commit/31197098a9e883b786553cf29d977d76e13dcc92
+
 ## [0.9.1] - 2026-07-12
 
 ### 📦️ Dependencies
