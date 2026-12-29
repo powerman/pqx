@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.3] - 2026-12-29
+
+### 📚 Documentation
+
+- Move instructions for integration tests to TESTING.md by @powerman in [83e4d46]
+
+[0.10.3]: https://github.com/powerman/pqx/compare/v0.10.2..v0.10.3
+[83e4d46]: https://github.com/powerman/pqx/commit/83e4d46c58987fd4270b6c06f76753e743a64a26
+
 ## [0.10.2] - 2026-12-29
 
 ### 🐛 Fixed
