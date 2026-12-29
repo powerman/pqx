@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.2] - 2026-12-29
+
+### 🐛 Fixed
+
+- **(mise)** Do not expand database URL twice by @powerman in [8fdfbc0]
+
+[0.10.2]: https://github.com/powerman/pqx/compare/v0.10.1..v0.10.2
+[8fdfbc0]: https://github.com/powerman/pqx/commit/8fdfbc0ac3c5c14b062b8e572ea762efda98fc16
+
 ## [0.10.1] - 2026-12-29
 
 [0.10.1]: https://github.com/powerman/pqx/compare/v0.10.0..v0.10.1
