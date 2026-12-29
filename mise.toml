@@ -219,7 +219,8 @@ go tool cover -html={{vars.cover}} -o {{vars.cover}}.html
 description = 'Wait for PostgreSQL if integration tests are enabled'
 hide = true
 quiet = true
-run = 'dockerize -wait-list "{{env.PQX_TEST_POSTGRES_URL | default(value="")}}" -timeout 60s'
+run = 'dockerize -wait-list "$PQX_TEST_POSTGRES_URL" -timeout 60s'
+run_windows = 'dockerize -wait-list "{{env.PQX_TEST_POSTGRES_URL | default(value="")}}" -timeout 60s'
 
 # Runs a command which changes files, except files with git attribute "vendored"
 # (see .gitattributes): they are restored, so they must have no uncommitted changes.
