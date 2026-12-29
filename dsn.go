@@ -33,6 +33,10 @@ var (
 	reURLSecrets = regexp.MustCompile(`(?s)(//)[^/?]*@|[?].*`)
 )
 
+// Chars which must be escaped in a value of DSN.
+// They include everything matched by [unicode.IsSpace], because it ends a value for lib/pq.
+var reDSNSpecial = regexp.MustCompile(`[\\'\s\v\x{85}\p{Z}]`)
+
 // SSLMode determines whether or with what priority a secure SSL TCP/IP
 // connection will be negotiated with the server..
 type SSLMode string
@@ -144,13 +148,13 @@ func (c Config) Clone() Config {
 
 // FormatDSN returns dataSourceName string with properly escaped
 // connection parameters suitable for [sql.Open].
+// Use [Config.FormatURL] only for tools which require a URL.
 func (c Config) FormatDSN() string {
 	// Borrowed from pq.ParseURL.
 	var kvs []string
-	escaper := strings.NewReplacer(` `, `\ `, `'`, `\'`, `\`, `\\`)
 	accrue := func(k, v string) {
 		if v != "" {
-			kvs = append(kvs, k+"="+escaper.Replace(v))
+			kvs = append(kvs, k+"="+reDSNSpecial.ReplaceAllString(v, `\$0`))
 		}
 	}
 
@@ -168,7 +172,8 @@ func (c Config) FormatDSN() string {
 	return strings.Join(kvs, " ")
 }
 
-// FormatURL returns dataSourceName url suitable for [sql.Open].
+// FormatURL returns connection URL for tools which do not support DSN.
+// It is also suitable for [sql.Open], but prefer [Config.FormatDSN] there.
 func (c Config) FormatURL() string {
 	var u urlpkg.URL
 	u.Scheme = "postgres"

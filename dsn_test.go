@@ -59,6 +59,12 @@ func TestConfig(t *testing.T) {
 			``,
 		},
 		{
+			pqx.Config{Pass: "a\t\n\v\f\r\u0085\u00a0\u2003host=b"},
+			"password=a\\\t\\\n\\\v\\\f\\\r\\\u0085\\\u00a0\\\u2003host=b",
+			`postgres://:a%09%0A%0B%0C%0D%C2%85%C2%A0%E2%80%83host=b@/`,
+			``,
+		},
+		{
 			pqx.Config{ConnectTimeout: time.Second * 3 / 2},
 			`connect_timeout=2`,
 			`postgres:///?connect_timeout=2`,
