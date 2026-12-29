@@ -251,6 +251,50 @@ func TestConfig_Clone(tt *testing.T) {
 	t.DeepEqual(pqx.Config{}.Clone(), pqx.Config{})
 }
 
+func TestConfig_Resolve(tt *testing.T) {
+	tt.Parallel()
+	t := check.Must(tt)
+
+	for _, cfg := range []pqx.Config{
+		{},
+		{Port: 65535, ConnectTimeout: 1, DefaultTransactionIsolation: sql.LevelSerializable},
+		{SSLMode: "unknown", Other: map[string]string{"a": "A"}},
+	} {
+		got, err := cfg.Resolve()
+		t.Nil(err)
+		t.DeepEqual(got, cfg)
+	}
+
+	cfg := pqx.Config{Other: map[string]string{"a": "A"}}
+	got, err := cfg.Resolve()
+	t.Nil(err)
+	got.Other["a"] = "B"
+	t.Equal(cfg.Other["a"], "A")
+}
+
+func TestConfig_Resolve_error(tt *testing.T) {
+	tt.Parallel()
+	t := check.Must(tt)
+
+	tests := []struct {
+		cfg  pqx.Config
+		want string
+	}{
+		{pqx.Config{Port: -1}, `invalid Port.*: -1`},
+		{pqx.Config{Port: 65536}, `invalid Port.*: 65536`},
+		{pqx.Config{ConnectTimeout: -1}, `negative: ConnectTimeout: -1ns`},
+		{pqx.Config{StatementTimeout: -1}, `negative: StatementTimeout: -1ns`},
+		{pqx.Config{LockTimeout: -1}, `negative: LockTimeout: -1ns`},
+		{pqx.Config{IdleInTransactionSessionTimeout: -1}, `negative: IdleInTransactionSessionTimeout: -1ns`},
+		{pqx.Config{DefaultTransactionIsolation: sql.LevelSnapshot}, `DefaultTransactionIsolation: Snapshot`},
+		{pqx.Config{Port: -1, LockTimeout: -1}, `(?s)Port.*LockTimeout`},
+	}
+	for _, tc := range tests {
+		_, err := tc.cfg.Resolve()
+		t.Match(err, tc.want)
+	}
+}
+
 func TestParseURL(tt *testing.T) {
 	tt.Parallel()
 	t := check.Must(tt)

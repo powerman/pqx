@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"net/netip"
 	urlpkg "net/url"
 	"regexp"
@@ -22,6 +23,12 @@ var (
 	errURLEncoding = errors.New("special characters in user, password and params must be percent-encoded")
 	errURLQuery    = errors.New("params must be separated by &, and special characters in them must be percent-encoded")
 	errPort        = errors.New("port must be a number from 1 to 65535")
+)
+
+var (
+	errConfigPort      = errors.New("invalid Port, it must be from 0 to 65535")
+	errConfigTimeout   = errors.New("timeout must not be negative")
+	errConfigIsolation = errors.New("unsupported DefaultTransactionIsolation")
 )
 
 var (
@@ -146,9 +153,42 @@ func (c Config) Clone() Config {
 	return c
 }
 
+// Resolve returns a validated deep copy of c.
+//
+// It does not apply defaults, because they belong to the driver and the server.
+// For the same reason it does not validate SSLMode and Other.
+func (c Config) Resolve() (Config, error) {
+	c = c.Clone()
+
+	var err error
+	if c.Port < 0 || c.Port > math.MaxUint16 {
+		err = errors.Join(err, fmt.Errorf("%w: %d", errConfigPort, c.Port))
+	}
+	for _, timeout := range []struct {
+		name  string
+		value time.Duration
+	}{
+		{"ConnectTimeout", c.ConnectTimeout},
+		{"StatementTimeout", c.StatementTimeout},
+		{"LockTimeout", c.LockTimeout},
+		{"IdleInTransactionSessionTimeout", c.IdleInTransactionSessionTimeout},
+	} {
+		if timeout.value < 0 {
+			err = errors.Join(err, fmt.Errorf("%w: %s: %s", errConfigTimeout, timeout.name, timeout.value))
+		}
+	}
+	if _, ok := formatIsolation(c.DefaultTransactionIsolation); !ok {
+		err = errors.Join(err, fmt.Errorf("%w: %s", errConfigIsolation, c.DefaultTransactionIsolation))
+	}
+	return c, err
+}
+
 // FormatDSN returns dataSourceName string with properly escaped
 // connection parameters suitable for [sql.Open].
 // Use [Config.FormatURL] only for tools which require a URL.
+//
+// It panics if DefaultTransactionIsolation is not supported.
+// Use [Config.Resolve] to validate c first.
 func (c Config) FormatDSN() string {
 	// Borrowed from pq.ParseURL.
 	var kvs []string
@@ -174,6 +214,9 @@ func (c Config) FormatDSN() string {
 
 // FormatURL returns connection URL for tools which do not support DSN.
 // It is also suitable for [sql.Open], but prefer [Config.FormatDSN] there.
+//
+// It panics if DefaultTransactionIsolation is not supported.
+// Use [Config.Resolve] to validate c first.
 func (c Config) FormatURL() string {
 	var u urlpkg.URL
 	u.Scheme = "postgres"
@@ -243,19 +286,11 @@ func (c Config) options() [][2]string {
 	accrue("sslkey", c.SSLKey)
 	accrue("sslrootcert", c.SSLRootCert)
 	accrue("search_path", c.SearchPath)
-	switch c.DefaultTransactionIsolation {
-	case sql.LevelDefault:
-	case sql.LevelReadUncommitted:
-		accrue("default_transaction_isolation", "read uncommitted")
-	case sql.LevelReadCommitted:
-		accrue("default_transaction_isolation", "read committed")
-	case sql.LevelRepeatableRead:
-		accrue("default_transaction_isolation", "repeatable read")
-	case sql.LevelSerializable:
-		accrue("default_transaction_isolation", "serializable")
-	default:
+	isolation, ok := formatIsolation(c.DefaultTransactionIsolation)
+	if !ok {
 		panic(fmt.Sprintf("invalid DefaultTransactionIsolation: %s", c.DefaultTransactionIsolation))
 	}
+	accrue("default_transaction_isolation", isolation)
 	accrue("statement_timeout", timeoutMilliseconds(c.StatementTimeout))
 	accrue("lock_timeout", timeoutMilliseconds(c.LockTimeout))
 	accrue("idle_in_transaction_session_timeout", timeoutMilliseconds(c.IdleInTransactionSessionTimeout))
@@ -339,6 +374,23 @@ func parseIsolation(s string) (_ sql.IsolationLevel, ok bool) {
 		return sql.LevelSerializable, true
 	default:
 		return sql.LevelDefault, false
+	}
+}
+
+func formatIsolation(level sql.IsolationLevel) (_ string, ok bool) {
+	switch level {
+	case sql.LevelDefault:
+		return "", true
+	case sql.LevelReadUncommitted:
+		return "read uncommitted", true
+	case sql.LevelReadCommitted:
+		return "read committed", true
+	case sql.LevelRepeatableRead:
+		return "repeatable read", true
+	case sql.LevelSerializable:
+		return "serializable", true
+	default:
+		return "", false
 	}
 }
 
