@@ -12,6 +12,14 @@ import (
 	"github.com/powerman/pqx"
 )
 
+func TestEnsureTempDB_invalidConfig(tt *testing.T) {
+	tt.Parallel()
+	t := check.Must(tt)
+
+	_, _, err := pqx.EnsureTempDB(t.Context(), t.Name(), pqx.Config{Port: -1})
+	t.Match(err, "invalid Port")
+}
+
 //nolint:paralleltest // Changes the global pqx.Dial, so it must finish before parallel tests start.
 func TestEnsureTempDB_timeout(tt *testing.T) {
 	// The server accepts a connection, but never replies.

@@ -41,13 +41,16 @@ func EnsureTempDB(ctx context.Context, suffix string, dbCfg Config) (_ Config, c
 		}
 	}
 
+	dbCfg, err = dbCfg.Resolve()
+	if err != nil {
+		return Config{}, nil, err
+	}
 	db, err := openDB(ctx, dbCfg)
 	if err != nil {
 		return Config{}, nil, err
 	}
 	defer onErr(db.Close)
 
-	dbCfg = dbCfg.Clone()
 	if dbCfg.DBName == "" {
 		dbCfg.DBName = os.Getenv("PGDATABASE")
 	}
